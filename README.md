@@ -451,11 +451,11 @@ Sample resume for manual upload: `data/samples/jennifer-miller.txt`
 
 Narrated walkthrough (~60 s, 1280×720) covering login, recruiter screening, analytics, candidate interview portal, and admin settings.
 
-<video controls width="100%" src="docs/demo/fwc-talentflow-demo.webm">
-  <a href="docs/demo/fwc-talentflow-demo.webm">Download demo video (WebM)</a>
-</video>
+[![Watch the FWC TalentFlow AI demo](docs/demo/demo-thumbnail.jpg)](https://github.com/shreyasgowda07/FWC-AI-BASED-HR-MODULE/blob/main/docs/demo/fwc-talentflow-demo.mp4)
 
-> **GitHub:** If the player above does not load, [open the video file directly](docs/demo/fwc-talentflow-demo.webm) or use the [raw link](https://github.com/shreyasgowda07/FWC-AI-BASED-HR-MODULE/raw/main/docs/demo/fwc-talentflow-demo.webm).
+**▶ [Watch full demo with narration (MP4)](https://github.com/shreyasgowda07/FWC-AI-BASED-HR-MODULE/blob/main/docs/demo/fwc-talentflow-demo.mp4)** · [WebM download](docs/demo/fwc-talentflow-demo.webm)
+
+> GitHub README does not support inline `<video>` players for files stored in the repo. Click the thumbnail or MP4 link above — GitHub opens a built-in player on the file page (with audio).
 
 **Scenes:**
 
@@ -467,6 +467,15 @@ Narrated walkthrough (~60 s, 1280×720) covering login, recruiter screening, ana
 
 Narration uses Microsoft Edge TTS (`en-US-JennyNeural`) and is muxed onto the screen recording automatically.
 
+### Optional: inline player in README
+
+To embed a playable video directly on this README page (not just a link):
+
+1. Open [README.md on GitHub](https://github.com/shreyasgowda07/FWC-AI-BASED-HR-MODULE/edit/main/README.md) → **Edit**
+2. Drag `docs/demo/fwc-talentflow-demo.mp4` from your computer into the editor (must be **MP4**, under **10 MB**)
+3. GitHub uploads it and inserts an `https://github.com/user-attachments/assets/...` URL — leave that URL on its own line in the Demo video section
+4. Commit the change
+
 ### Re-record the demo
 
 Ensure the app is running (`python run.py`), then:
@@ -477,7 +486,7 @@ Ensure the app is running (`python run.py`), then:
 .venv\Scripts\python scripts\record_demo.py
 ```
 
-Output: `docs/demo/fwc-talentflow-demo.webm`
+Output: `docs/demo/fwc-talentflow-demo.webm` and `docs/demo/fwc-talentflow-demo.mp4` (use MP4 for GitHub README)
 
 ---
 

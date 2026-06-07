@@ -14,6 +14,7 @@ data/store.json
 docs/demo/*.webm
 !docs/demo/fwc-talentflow-demo.webm
 docs/demo/*.mp4
+!docs/demo/fwc-talentflow-demo.mp4
 docs/demo/page@*
 docs/demo/*-silent.webm
 

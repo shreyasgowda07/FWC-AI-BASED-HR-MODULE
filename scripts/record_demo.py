@@ -251,6 +251,54 @@ def record_video(scene_list: list[Scene], durations: list[float], raw_video: Pat
         raise RuntimeError("Video was not recorded")
 
 
+def export_mp4_and_thumbnail(webm: Path) -> tuple[Path, Path]:
+    mp4 = webm.with_suffix(".mp4")
+    thumb = webm.parent / "demo-thumbnail.jpg"
+    subprocess.run(
+        [
+            FFMPEG,
+            "-y",
+            "-i",
+            str(webm),
+            "-c:v",
+            "libx264",
+            "-preset",
+            "slow",
+            "-crf",
+            "28",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "128k",
+            "-movflags",
+            "+faststart",
+            str(mp4),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        [
+            FFMPEG,
+            "-y",
+            "-ss",
+            "8",
+            "-i",
+            str(webm),
+            "-vframes",
+            "1",
+            "-q:v",
+            "2",
+            "-update",
+            "1",
+            str(thumb),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    return mp4, thumb
+
+
 def main() -> Path:
     scene_list = scenes()
 
@@ -278,7 +326,12 @@ def main() -> Path:
             silent_backup.unlink()
         raw_video.replace(silent_backup)
 
+        print("Exporting MP4 + thumbnail for GitHub…")
+        mp4, thumb = export_mp4_and_thumbnail(narrated)
+
     print(f"Narrated demo saved: {narrated}")
+    print(f"GitHub-friendly MP4: {mp4}")
+    print(f"Thumbnail: {thumb}")
     return narrated
 
 
