@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "macros.html" import sidebar, csrf_field %}
+{% block title %}Candidate — FWC TalentFlow{% endblock %}
+{% block body %}
+<div class="app-container">
+  {{ sidebar(user, 'candidate', demo_users) }}
+  <main class="main-content animate-fade-in">
+    <h2 class="title-gradient" style="font-size:2.2rem;margin-bottom:4px;">Candidate Console</h2>
+    <p class="subtitle-style">Record video interview answers — Ollama analyzes sentiment for recruiters.</p>
+    {% if message %}<p style="color:var(--success);font-weight:600;margin:16px 0;">{{ message }}</p>{% endif %}
+
+    <div class="glass-panel" style="padding:14px 18px;margin:16px 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+      <span style="font-weight:700;">Ollama:</span>
+      {% if ollama.online and ollama.model_ready %}
+        <span style="color:var(--success);">Connected — interview analysis uses local LLM</span>
+      {% elif ollama.online %}
+        <span style="color:var(--warning);">Online but model not ready — run: <code>ollama pull {{ ollama.configured_model }}</code></span>
+      {% else %}
+        <span style="color:var(--danger);">Offline — heuristic fallback will be used</span>
+      {% endif %}
+    </div>
+
+    <div class="dashboard-grid-2-wide-left" style="margin-top:24px;">
+      <div class="glass-panel" style="padding:28px;">
+        <h3 style="font-weight:700;margin-bottom:16px;">Video Interview</h3>
+        {% if profile.interviewData %}
+        <p style="color:var(--success);font-weight:600;margin-bottom:16px;">✓ Interview submitted (analyzed by {{ profile.interviewData.analyzedBy or 'system' }}).</p>
+        {% endif %}
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+          <div>
+            <video id="interview-video" autoplay muted playsinline style="width:100%;border-radius:12px;background:#000;aspect-ratio:4/3;"></video>
+            <div style="height:6px;background:rgba(255,255,255,0.08);border-radius:99px;margin-top:8px;overflow:hidden;">
+              <div id="mic-bar" style="height:100%;width:0;background:var(--primary);transition:width 0.1s;"></div>
+            </div>
+          </div>
+          <div>
+            <p id="record-status" style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:8px;">Initializing camera…</p>
+            <div style="display:flex;gap:10px;margin-bottom:12px;">
+              <button type="button" id="start-recording" class="btn-primary" style="font-size:0.85rem;">Start Recording</button>
+              <button type="button" id="stop-recording" class="btn-secondary" style="font-size:0.85rem;" disabled>Stop</button>
+            </div>
+            <pre id="live-transcript" style="font-size:0.75rem;color:var(--text-secondary);background:rgba(0,0,0,0.25);padding:12px;border-radius:8px;max-height:180px;overflow-y:auto;white-space:pre-wrap;">Speak your answer or type below…</pre>
+          </div>
+        </div>
+
+        <div id="interview-config" data-prep-seconds="{{ interview_prep_seconds }}" style="display:none;"></div>
+        <p id="speech-hint" style="font-size:0.72rem;color:var(--text-muted);margin-bottom:8px;display:none;">Speech-to-text unavailable in this browser — type your answers below.</p>
+        <script type="application/json" id="interview-questions-json">{{ questions_json | safe }}</script>
+        <form method="post" action="/candidate/interview" id="interview-form">
+          {{ csrf_field(csrf_token) }}
+          <input type="hidden" name="audio_base64" id="audio-base64" value="">
+          <input type="hidden" name="duration_sec" id="duration-sec" value="0">
+          <input type="hidden" name="recordings_json" id="recordings-json" value="[]">
+          {% for q in questions %}
+          <div style="margin-bottom:12px;">
+            <label style="font-size:0.8rem;color:var(--primary);font-weight:700;">QUESTION {{ loop.index }}</label>
+            <p style="font-weight:600;margin:6px 0;line-height:1.5;">{{ q }}</p>
+          </div>
+          {% endfor %}
+          <label class="form-label">YOUR ANSWERS (spoken or typed)</label>
+          <textarea class="input-style" name="answers" id="answers-field" rows="8" required placeholder="Record with the camera or type your responses here." style="width:100%;">{% if profile.interviewData %}{{ profile.interviewData.transcript }}{% endif %}</textarea>
+          <button type="submit" class="btn-primary" style="margin-top:16px;">Submit Interview for AI Review</button>
+        </form>
+      </div>
+
+      <div class="glass-panel" style="padding:24px;">
+        <h3 style="font-weight:700;margin-bottom:16px;">Application Status</h3>
+        <p style="font-size:0.85rem;margin-bottom:8px;"><strong>Match Score:</strong> {{ profile.score }}%</p>
+        <p style="font-size:0.85rem;margin-bottom:8px;"><strong>Status:</strong> {{ profile.status }}</p>
+        <p style="font-size:0.85rem;color:var(--text-secondary);line-height:1.5;">Skills: {{ profile.skills }}</p>
+
+        {% if profile.status == 'Hired' %}
+        <div style="margin-top:24px;border-top:1px solid var(--border-color);padding-top:20px;">
+          <h4 style="font-weight:700;margin-bottom:12px;">Onboarding Checklist</h4>
+          {% for task in onboarding.tasks %}
+          <form method="post" action="/candidate/onboarding/toggle" style="margin-bottom:8px;">
+            {{ csrf_field(csrf_token) }}
+            <input type="hidden" name="task_id" value="{{ task.id }}">
+            <button type="submit" class="checklist-item" style="width:100%;border:none;text-align:left;color:inherit;cursor:pointer;">
+              <div class="checklist-checkbox {% if task.checked %}checked{% endif %}">{% if task.checked %}✓{% endif %}</div>
+              <span style="{% if task.checked %}text-decoration:line-through;color:var(--text-secondary);{% endif %}">{{ task.label }}</span>
+            </button>
+          </form>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p style="font-size:0.78rem;color:var(--warning);margin-top:16px;">Onboarding unlocks when a recruiter marks you as Hired.</p>
+        {% endif %}
+      </div>
+    </div>
+  </main>
+</div>
+<script src="/static/js/interview.js"></script>
+{% endblock %}

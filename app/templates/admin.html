@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% from "macros.html" import sidebar, csrf_field %}
+{% block title %}Admin — FWC TalentFlow{% endblock %}
+{% block body %}
+<div class="app-container">
+  {{ sidebar(user, 'admin', demo_users) }}
+  <main class="main-content animate-fade-in">
+    <h2 class="title-gradient" style="font-size:2.2rem;margin-bottom:4px;">System Administrator</h2>
+    <p class="subtitle-style">Configure matching thresholds and monitor Ollama connection.</p>
+    {% if message %}<p style="color:var(--success);font-weight:600;margin:16px 0;">{{ message }}</p>{% endif %}
+
+    <div class="dashboard-grid-2" style="margin-top:24px;">
+      <div style="display:flex;flex-direction:column;gap:20px;">
+        <div class="glass-panel" style="padding:24px;">
+          <h3 style="font-weight:700;margin-bottom:12px;">Ollama LLM Status</h3>
+          {% if ollama.online %}
+          <p style="color:var(--success);">● Online — {{ ollama.base_url }}</p>
+          <p style="font-size:0.85rem;margin-top:8px;">Model: <code>{{ ollama.configured_model }}</code></p>
+          <p style="font-size:0.85rem;">Available: {{ ollama.models|join(', ') or 'none' }}</p>
+          {% if not ollama.model_ready %}
+          <p style="color:var(--warning);margin-top:8px;">Run: <code>ollama pull {{ ollama.configured_model }}</code></p>
+          {% endif %}
+          {% else %}
+          <p style="color:var(--danger);">● Offline — app will auto-start Ollama on launch if installed</p>
+          {% endif %}
+        </div>
+
+        <div class="glass-panel" style="padding:24px;">
+          <h3 style="font-weight:700;margin-bottom:16px;">Matching Thresholds</h3>
+          <form method="post" action="/admin/config" style="display:flex;flex-direction:column;gap:16px;">
+            {{ csrf_field(csrf_token) }}
+            <label data-range-label>Min Match: <span data-value data-suffix="%">{{ config.min_match_score }}</span>%
+              <input type="range" name="min_match_score" min="30" max="70" value="{{ config.min_match_score }}" style="width:100%;">
+            </label>
+            <label data-range-label>Shortlist: <span data-value data-suffix="%">{{ config.shortlist_score }}</span>%
+              <input type="range" name="shortlist_score" min="60" max="95" value="{{ config.shortlist_score }}" style="width:100%;">
+            </label>
+            <label data-range-label>Interview prep (s): <span data-value data-suffix="">{{ config.interview_prep_seconds }}</span>
+              <input type="range" name="interview_prep_seconds" min="1" max="5" value="{{ config.interview_prep_seconds }}" style="width:100%;">
+            </label>
+            <button type="submit" class="btn-primary">Save Thresholds</button>
+          </form>
+        </div>
+
+        <div class="glass-panel" style="padding:24px;">
+          <h3 style="font-weight:700;margin-bottom:12px;">Reset Database</h3>
+          <form method="post" action="/admin/reset" onsubmit="return confirm('Reset all candidates to seed data? All users will be signed out.');">
+            {{ csrf_field(csrf_token) }}
+            <button type="submit" class="btn-primary" style="background:linear-gradient(135deg,var(--danger),#dc2626);width:100%;justify-content:center;">Reset Candidates Database</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="glass-panel" style="padding:24px;">
+        <h3 style="font-weight:700;margin-bottom:12px;">Environment</h3>
+        <pre style="font-size:0.78rem;color:var(--text-secondary);line-height:1.6;background:rgba(0,0,0,0.3);padding:16px;border-radius:8px;">OLLAMA_BASE_URL={{ ollama.base_url }}
+OLLAMA_MODEL={{ ollama.configured_model }}
+
+# Pull model:
+ollama pull {{ ollama.configured_model }}
+
+# Run app:
+python run.py</pre>
+      </div>
+    </div>
+  </main>
+</div>
+<script src="/static/js/admin.js"></script>
+{% endblock %}

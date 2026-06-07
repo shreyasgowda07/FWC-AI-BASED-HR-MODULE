@@ -1,0 +1,154 @@
+{% extends "base.html" %}
+{% from "macros.html" import sidebar, csrf_field %}
+{% block title %}Recruiter — FWC TalentFlow{% endblock %}
+{% block body %}
+<div class="app-container">
+  {{ sidebar(user, 'recruiter', demo_users) }}
+  <main class="main-content animate-fade-in">
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:20px;margin-bottom:24px;">
+      <div>
+        <h2 class="title-gradient" style="font-size:2.2rem;margin-bottom:4px;">Recruiter Workspace</h2>
+        <p class="subtitle-style">Upload resumes — Ollama extracts fields and scores against the active JD.</p>
+      </div>
+      <div class="glass-panel" style="padding:16px 20px;">
+        <span style="font-size:0.75rem;color:var(--text-secondary);font-weight:700;text-transform:uppercase;">Target Job Profile</span>
+        <h4 style="font-weight:700;margin-top:2px;">{{ active_jd.title }}</h4>
+        <p style="font-size:0.8rem;color:var(--text-muted);">{{ active_jd.skills|join(', ') }} · {{ active_jd.experience }}+ yrs</p>
+      </div>
+    </div>
+
+    {% if message %}<p style="color:var(--success);font-weight:600;margin-bottom:16px;">{{ message }}</p>{% endif %}
+
+    <div class="glass-panel" style="padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+      <span style="font-weight:700;">Ollama:</span>
+      {% if ollama.online %}
+        <span style="color:{% if ollama.model_ready %}var(--success){% else %}var(--warning){% endif %};">
+          {% if ollama.model_ready %}Connected — model <code>{{ ollama.configured_model }}</code>{% else %}Online but model <code>{{ ollama.configured_model }}</code> not pulled. Run: <code>ollama pull {{ ollama.configured_model }}</code>{% endif %}
+        </span>
+      {% else %}
+        <span style="color:var(--danger);">Offline at {{ ollama.base_url }} — fallback regex parser will be used.</span>
+      {% endif %}
+    </div>
+
+    <div class="dashboard-grid-2">
+      <div style="display:flex;flex-direction:column;gap:24px;">
+        <div class="glass-panel" style="padding:24px;">
+          <h3 style="font-weight:700;margin-bottom:14px;">Bulk Resume Screener (Ollama)</h3>
+          <form method="post" action="/recruiter/upload" enctype="multipart/form-data" id="upload-form">
+            {{ csrf_field(csrf_token) }}
+            <input type="file" name="files" id="resume-files" multiple accept=".txt,.pdf,.docx" style="display:none;">
+            <div class="glass-panel glass-panel-interactive" style="padding:30px;text-align:center;border:2px dashed var(--border-color);">
+              <div style="font-size:2rem;margin-bottom:8px;">📄</div>
+              <h4 style="font-weight:600;margin-bottom:4px;">Upload Resumes</h4>
+              <p style="font-size:0.78rem;color:var(--text-secondary);margin-bottom:12px;">PDF, DOCX, or TXT — parsed by local Ollama LLM</p>
+              <button type="button" id="upload-btn" class="btn-primary">Choose Files &amp; Upload</button>
+              <p id="upload-status" style="font-size:0.78rem;margin-top:10px;color:var(--text-muted);"></p>
+            </div>
+          </form>
+        </div>
+
+        <div class="glass-panel" style="padding:24px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:12px;">
+            <h3 style="font-weight:700;margin:0;">Screening Leaderboard</h3>
+            <input type="search" id="candidate-search" class="input-style" placeholder="Search name or email…" style="max-width:200px;font-size:0.85rem;padding:8px 12px;">
+          </div>
+          <div id="candidate-list" style="display:flex;flex-direction:column;gap:10px;max-height:420px;overflow-y:auto;">
+            {% for c in candidates %}
+            <a href="/recruiter?selected={{ c.id }}" data-candidate="{{ (c.name ~ ' ' ~ c.email)|lower }}" class="glass-panel" style="padding:12px 16px;text-decoration:none;color:inherit;{% if selected and selected.id==c.id %}border-left:3px solid var(--primary);background:rgba(99,102,241,0.08);{% endif %}">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <strong>{{ c.name }}</strong>
+                  <p style="font-size:0.75rem;color:var(--text-muted);">{{ c.email }}</p>
+                  {% if c.parsedBy %}<span style="font-size:0.65rem;color:var(--info);">parsed by {{ c.parsedBy }}</span>{% endif %}
+                </div>
+                <span class="percentage-badge {{ score_class(c.score) }}">{{ c.score }}%</span>
+              </div>
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-panel" style="padding:28px;">
+        {% if selected %}
+        <h3 style="font-size:1.6rem;font-weight:800;margin-bottom:8px;">{{ selected.name }}</h3>
+        <p style="color:var(--text-secondary);font-size:0.85rem;margin-bottom:20px;">{{ selected.email }} · {{ selected.experience }} yrs · {{ selected.status }}</p>
+
+        <div style="margin-bottom:20px;">
+          <h4 style="font-weight:700;margin-bottom:10px;">JD Skill Match</h4>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            {% for skill in active_jd.skills %}
+            {% set matched = skill in selected.matchedSkills or skill.lower() in (selected.skills or '').lower() %}
+            <span style="font-size:0.75rem;padding:4px 10px;border-radius:99px;background:{% if matched %}rgba(16,185,129,0.1){% else %}rgba(239,68,68,0.08){% endif %};color:{% if matched %}var(--success){% else %}var(--danger){% endif %};">{{ skill }}</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div style="margin-bottom:20px;">
+          <h4 style="font-weight:700;margin-bottom:8px;">Resume Extract</h4>
+          <p style="font-size:0.82rem;color:var(--text-secondary);line-height:1.5;">{{ selected.resumeText[:400] }}...</p>
+          <p style="font-size:0.78rem;margin-top:8px;"><strong>Skills:</strong> {{ selected.skills }}</p>
+          <p style="font-size:0.78rem;"><strong>Education:</strong> {{ selected.education }}</p>
+        </div>
+
+        {% if selected.interviewData %}
+        <div style="border-top:1px solid var(--border-color);padding-top:16px;margin-bottom:20px;">
+          <h4 style="font-weight:700;margin-bottom:10px;">Interview ({{ selected.interviewData.analyzedBy or 'system' }} analysis)</h4>
+          <p style="font-size:0.78rem;"><strong>Sentiment:</strong> {{ selected.interviewData.sentiment }}</p>
+          <p style="font-size:0.78rem;"><strong>Confidence:</strong> {{ selected.interviewData.confidence }}%</p>
+          {% if selected.interviewData.summary %}
+          <p style="font-size:0.78rem;color:var(--text-secondary);margin-top:6px;">{{ selected.interviewData.summary }}</p>
+          {% endif %}
+          {% set audio = selected.interviewData.recordingUrl or (selected.interviewData.recordings[0].audioBase64 if selected.interviewData.recordings else none) %}
+          {% if selected.interviewData.recordings and selected.interviewData.recordings|length > 1 %}
+          <div style="margin:12px 0;">
+            <p style="font-size:0.75rem;font-weight:600;margin-bottom:6px;">Recordings ({{ selected.interviewData.recordings|length }} questions)</p>
+            {% for rec in selected.interviewData.recordings %}
+            {% if rec.audioBase64 %}
+            <div style="margin-bottom:8px;">
+              <span style="font-size:0.7rem;color:var(--text-muted);">Q{{ (rec.questionIndex or loop.index0) + 1 }}</span>
+              <audio controls src="{{ rec.audioBase64 }}" style="width:100%;max-width:360px;display:block;margin-top:4px;"></audio>
+            </div>
+            {% endif %}
+            {% endfor %}
+          </div>
+          {% elif audio %}
+          <div style="margin:12px 0;">
+            <p style="font-size:0.75rem;font-weight:600;margin-bottom:6px;">Recording ({{ selected.interviewData.durationSec or 0 }}s)</p>
+            <audio controls src="{{ audio }}" style="width:100%;max-width:360px;"></audio>
+          </div>
+          {% endif %}
+          <p style="font-size:0.78rem;color:var(--text-secondary);margin-top:8px;">{{ selected.interviewData.transcript[:300] }}{% if selected.interviewData.transcript|length > 300 %}...{% endif %}</p>
+        </div>
+        {% endif %}
+
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;border-top:1px solid var(--border-color);padding-top:16px;">
+          {% for st in ['Shortlisted', 'Interviewed', 'Hired', 'Rejected'] %}
+          <form method="post" action="/recruiter/candidate/{{ selected.id }}/status">
+            {{ csrf_field(csrf_token) }}
+            <input type="hidden" name="status" value="{{ st }}">
+            <button type="submit" class="btn-secondary" style="font-size:0.8rem;padding:8px 14px;">Mark {{ st }}</button>
+          </form>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p style="color:var(--text-muted);text-align:center;padding:60px 20px;">No candidates yet — upload resumes to begin screening.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <details class="glass-panel" style="padding:20px;margin-top:24px;">
+      <summary style="cursor:pointer;font-weight:700;">Edit Job Profile</summary>
+      <form method="post" action="/recruiter/jd" style="display:grid;gap:12px;margin-top:16px;">
+        {{ csrf_field(csrf_token) }}
+        <input class="input-style" name="title" value="{{ active_jd.title }}" required>
+        <input class="input-style" name="skills" value="{{ active_jd.skills|join(', ') }}" required>
+        <input class="input-style" type="number" name="experience" value="{{ active_jd.experience }}" required>
+        <textarea class="input-style" name="text" rows="4">{{ active_jd.text }}</textarea>
+        <button type="submit" class="btn-primary" style="width:fit-content;">Save Job Profile</button>
+      </form>
+    </details>
+  </main>
+</div>
+<script src="/static/js/recruiter.js"></script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% macro csrf_field(token) %}
+<input type="hidden" name="csrf_token" value="{{ token }}">
+{% endmacro %}
+
+{% macro sidebar(user, active, demo_users) %}
+<aside class="sidebar">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:40px;">
+    <div style="background:linear-gradient(135deg,var(--primary),var(--secondary));width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:white;font-weight:800;">TF</div>
+    <div>
+      <h2 style="font-size:1.2rem;font-weight:800;">FWC TalentFlow</h2>
+      <span style="font-size:0.65rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;">Python + Ollama</span>
+    </div>
+  </div>
+  <nav style="display:flex;flex-direction:column;gap:8px;flex-grow:1;">
+    {% if user.role == 'recruiter' %}
+    <a href="/recruiter" class="btn-secondary" style="justify-content:flex-start;border:none;text-decoration:none;{% if active=='recruiter' %}background:rgba(99,102,241,0.12);color:var(--primary);{% else %}background:transparent;color:var(--text-secondary);{% endif %}">Screener Workspace</a>
+    <a href="/analytics" class="btn-secondary" style="justify-content:flex-start;border:none;text-decoration:none;{% if active=='analytics' %}background:rgba(99,102,241,0.12);color:var(--primary);{% else %}background:transparent;color:var(--text-secondary);{% endif %}">Talent Analytics</a>
+    {% elif user.role == 'candidate' %}
+    <a href="/candidate" class="btn-secondary" style="justify-content:flex-start;border:none;text-decoration:none;background:rgba(99,102,241,0.12);color:var(--primary);">Candidate Portal</a>
+    {% elif user.role == 'admin' %}
+    <a href="/admin" class="btn-secondary" style="justify-content:flex-start;border:none;text-decoration:none;background:rgba(99,102,241,0.12);color:var(--primary);">Admin Panel</a>
+    {% endif %}
+  </nav>
+  <div style="border-top:1px solid var(--border-color);padding-top:20px;display:flex;flex-direction:column;gap:12px;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <img src="{{ user.avatar }}" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover;border:1.5px solid var(--primary);">
+      <div><h5 style="font-size:0.85rem;font-weight:700;">{{ user.name }}</h5><span style="font-size:0.65rem;color:var(--primary);font-weight:700;text-transform:uppercase;">{{ user.role }}</span></div>
+    </div>
+    <a href="/switch-account" class="btn-secondary" style="width:100%;justify-content:center;font-size:0.78rem;text-decoration:none;">Switch Account</a>
+    <form method="post" action="/logout">
+      {{ csrf_field(csrf_token) }}
+      <button type="submit" class="btn-secondary" style="width:100%;justify-content:center;color:var(--danger);">Log Out</button>
+    </form>
+  </div>
+</aside>
+{% endmacro %}

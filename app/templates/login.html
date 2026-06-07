@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "macros.html" import csrf_field %}
+{% block title %}Login — FWC TalentFlow AI{% endblock %}
+{% block body %}
+<div class="login-page animate-fade-in">
+  <div class="login-hero">
+    <div class="login-brand">
+      <div class="login-logo">TF</div>
+      <div>
+        <h1 class="title-gradient">FWC TalentFlow AI</h1>
+        <p class="subtitle-style">Python + Ollama: bulk screening, video interviews, analytics, onboarding.</p>
+      </div>
+    </div>
+    <div class="feature-grid">
+      <div class="glass-panel feature-card">
+        <div class="feature-icon">🤖</div>
+        <h3>Ollama Resume Parser</h3>
+        <p>Upload PDF/DOCX/TXT — local LLM extracts name, skills, experience.</p>
+      </div>
+      <div class="glass-panel feature-card">
+        <div class="feature-icon">🎥</div>
+        <h3>AI Video Interviews</h3>
+        <p>Candidate responses analyzed by Ollama for sentiment and confidence.</p>
+      </div>
+      <div class="glass-panel feature-card">
+        <div class="feature-icon">📊</div>
+        <h3>Talent Analytics</h3>
+        <p>Pipeline metrics, skill distribution, CSV export.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="glass-panel login-panel">
+    <h2>Sign In</h2>
+    <p class="subtitle-style">Select a role and use a demo account.</p>
+
+    {% if error %}
+    <div class="login-error" style="margin-top:16px;">{{ error }}</div>
+    {% endif %}
+
+    <form class="login-form" method="post" action="/login" id="login-form">
+      {{ csrf_field(csrf_token) }}
+      <div>
+        <label class="form-label">ROLE</label>
+        <div class="role-grid">
+          {% for r, label in [('recruiter','Recruiter'), ('candidate','Candidate'), ('admin','Admin')] %}
+          <label class="role-card {% if (role or 'recruiter') == r %}active{% endif %}" style="cursor:pointer;">
+            <input type="radio" name="role" value="{{ r }}" {% if (role or 'recruiter') == r %}checked{% endif %} style="display:none;">
+            {{ label }}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="form-field">
+        <label class="form-label">EMAIL</label>
+        <input class="input-style" type="email" name="email" id="login-email" required value="{{ email or demo_users[0].email }}">
+      </div>
+      <div class="form-field">
+        <label class="form-label">PASSWORD</label>
+        <input class="input-style" type="password" name="password" id="login-password" required placeholder="Enter password">
+      </div>
+      <button type="submit" class="btn-primary login-submit">Enter Workspace</button>
+    </form>
+
+    <div style="margin-top:24px;">
+      <span class="form-label">QUICK FILL DEMO ACCOUNTS</span>
+      <div class="demo-chips">
+        {% for u in demo_users %}
+        <button type="button" class="demo-chip demo-fill" data-email="{{ u.email }}" data-role="{{ u.role }}" style="width:100%;border:none;">
+          <img src="{{ u.avatar }}" alt="">
+          <div><strong>{{ u.name }}</strong><span>{{ u.email }} · {{ u.role }}</span></div>
+        </button>
+        {% endfor %}
+      </div>
+      <p class="demo-hint">Passwords: <code>recruiter123</code> · <code>candidate123</code> · <code>admin123</code></p>
+    </div>
+  </div>
+</div>
+<script src="/static/js/demo-login.js"></script>
+<script>
+document.querySelectorAll('.role-card').forEach(card => {
+  card.addEventListener('click', () => {
+    document.querySelectorAll('.role-card').forEach(c => c.classList.remove('active'));
+    card.classList.add('active');
+    card.querySelector('input').checked = true;
+  });
+});
+</script>
+{% endblock %}

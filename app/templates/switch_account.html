@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "macros.html" import sidebar, csrf_field %}
+{% block title %}Switch Account — FWC TalentFlow{% endblock %}
+{% block body %}
+<div class="app-container">
+  {{ sidebar(user, user.role, demo_users) }}
+  <main class="main-content animate-fade-in">
+    <h2 class="title-gradient" style="font-size:2rem;margin-bottom:8px;">Switch Account</h2>
+    <p class="subtitle-style">Signed in as {{ user.name }}. Enter the target account password to switch.</p>
+
+    {% if error %}
+    <p style="color:var(--danger);font-weight:600;margin:16px 0;">{{ error }}</p>
+    {% endif %}
+
+    <div class="glass-panel" style="padding:28px;max-width:480px;margin-top:24px;">
+      <form method="post" action="/switch-user" style="display:flex;flex-direction:column;gap:16px;">
+        {{ csrf_field(csrf_token) }}
+        <div>
+          <label class="form-label">ACCOUNT</label>
+          <select class="input-style" name="email" required style="width:100%;">
+            {% for u in demo_users %}
+            <option value="{{ u.email }}" {% if u.email == user.email %}selected{% endif %}>{{ u.name }} · {{ u.role }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label">PASSWORD</label>
+          <input class="input-style" type="password" name="password" required placeholder="Enter account password" style="width:100%;">
+        </div>
+        <button type="submit" class="btn-primary">Switch Account</button>
+      </form>
+      <p style="font-size:0.75rem;color:var(--text-muted);margin-top:16px;">Demo passwords: recruiter123 · candidate123 · admin123</p>
+    </div>
+  </main>
+</div>
+{% endblock %}
