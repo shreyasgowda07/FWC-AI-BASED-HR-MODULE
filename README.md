@@ -10,10 +10,14 @@ No cloud API keys are required — inference runs on your machine via [Ollama](h
 
 - [Features](#features)
 - [Architecture](#architecture)
+  - [System overview](#system-overview)
+  - [Authentication & login flow](#authentication--login-flow)
+  - [Role-based access](#role-based-access)
+  - [Recruitment pipeline](#recruitment-pipeline)
 - [Prerequisites](#prerequisites)
 - [Quick start](#quick-start)
 - [Ollama setup](#ollama-setup)
-- [Demo accounts](#demo-accounts)
+- [Demo accounts & logins](#demo-accounts--logins)
 - [User roles & workflows](#user-roles--workflows)
 - [Configuration](#configuration)
 - [Security](#security)
@@ -43,24 +47,154 @@ No cloud API keys are required — inference runs on your machine via [Ollama](h
 
 ## Architecture
 
-```
-Browser (Jinja2 + vanilla JS)
-        │
-        ▼
-   FastAPI (app/main.py)
-        │
-        ├── Session auth + CSRF
-        ├── JSON store (data/store.json)
-        │
-        ├── services/resume_parser.py ──► Ollama /api/chat (JSON)
-        ├── services/ollama.py        ──► Interview analysis
-        ├── services/screening.py     ──► JD scoring (local rules)
-        └── services/text_extract.py  ──► pypdf, python-docx
+### System overview
+
+```mermaid
+flowchart TB
+    subgraph Client["Browser"]
+        UI["Jinja2 pages + vanilla JS"]
+        CAM["Webcam / mic / Speech API"]
+    end
+
+    subgraph App["FastAPI — app/main.py"]
+        AUTH["Session auth + CSRF"]
+        ROUTES["Role routes"]
+        AUTH --> ROUTES
+    end
+
+    subgraph Services["app/services/"]
+        PARSE["resume_parser.py"]
+        SCREEN["screening.py"]
+        EXTRACT["text_extract.py"]
+        OLLAMA_CLIENT["ollama.py"]
+        OLLAMA_MGR["ollama_manager.py"]
+    end
+
+    subgraph Storage["Persistence"]
+        JSON[("data/store.json")]
+    end
+
+    subgraph External["Local services"]
+        OLLAMA["Ollama :11434\nllama3.2"]
+    end
+
+    UI --> AUTH
+    CAM --> UI
+    ROUTES --> PARSE
+    ROUTES --> SCREEN
+    ROUTES --> OLLAMA_CLIENT
+    ROUTES --> JSON
+    PARSE --> EXTRACT
+    PARSE --> OLLAMA_CLIENT
+    SCREEN --> JSON
+    OLLAMA_MGR -.->|bootstrap on startup| OLLAMA
+    OLLAMA_CLIENT <-->|/api/chat JSON| OLLAMA
+    PARSE -.->|fallback regex| PARSE
+    OLLAMA_CLIENT -.->|fallback heuristics| OLLAMA_CLIENT
 ```
 
 **Persistence:** Single JSON file (`data/store.json`) with atomic writes and a thread lock. Created automatically on first run from seed data in `app/seed_data.py`.
 
 **LLM fallback:** If Ollama is offline or the model is missing, resume parsing and interview analysis fall back to heuristics — the app remains usable.
+
+---
+
+### Authentication & login flow
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Browser
+    participant FastAPI
+    participant Session
+    participant Store as store.json
+
+    User->>Browser: Open /
+    Browser->>FastAPI: GET /
+    FastAPI->>Session: Issue CSRF token
+    FastAPI-->>Browser: Login page
+
+    User->>Browser: Email + password + role
+    Browser->>FastAPI: POST /login (+ csrf_token)
+    FastAPI->>FastAPI: Validate credentials & role match
+    alt Invalid credentials or role mismatch
+        FastAPI-->>Browser: 401 login page + error
+    else Success
+        FastAPI->>Session: user + store_revision
+        FastAPI-->>Browser: 303 redirect by role
+        Note over Browser: recruiter → /recruiter<br/>candidate → /candidate<br/>admin → /admin
+    end
+
+    User->>Browser: Switch Account (sidebar)
+    Browser->>FastAPI: GET /switch-account
+    User->>Browser: Target email + password
+    Browser->>FastAPI: POST /switch-user (+ csrf_token)
+    alt Wrong password
+        FastAPI-->>Browser: /switch-account?error=...
+    else Valid
+        FastAPI->>Session: Replace user session
+        FastAPI-->>Browser: Redirect to new role home
+    end
+
+    User->>Browser: Log out
+    Browser->>FastAPI: POST /logout (+ csrf_token)
+    FastAPI->>Session: Clear session
+    FastAPI-->>Browser: Redirect /
+```
+
+---
+
+### Role-based access
+
+Each session carries one role. Protected routes redirect unauthorized users to login or their own home page.
+
+```mermaid
+flowchart LR
+    LOGIN["/ login"]
+
+    LOGIN -->|recruiter| REC["/recruiter"]
+    LOGIN -->|candidate| CAND["/candidate"]
+    LOGIN -->|admin| ADM["/admin"]
+
+    REC --> AN["/analytics"]
+    REC --> UP["POST upload / JD / status"]
+
+    CAND --> INT["POST interview"]
+    CAND --> ONB["onboarding if Hired"]
+
+    ADM --> CFG["POST config"]
+    ADM --> RST["POST reset DB"]
+
+    CAND -.-x|blocked| REC
+    CAND -.-x|blocked| ADM
+    REC -.-x|blocked| ADM
+    ADM -.-x|blocked| REC
+```
+
+| Role | Home route | Can access |
+|------|------------|------------|
+| **Recruiter** | `/recruiter` | Upload resumes, edit JD, update candidate status, analytics, CSV export |
+| **Candidate** | `/candidate` | Video interview, onboarding (when Hired) |
+| **Admin** | `/admin` | Thresholds, Ollama status, database reset |
+
+---
+
+### Recruitment pipeline
+
+```mermaid
+stateDiagram-v2
+    [*] --> Screened: Resume uploaded & scored
+    Screened --> Shortlisted: Score ≥ shortlist threshold
+    Screened --> Rejected: Score below min match
+    Shortlisted --> Interviewed: Candidate submits interview
+    Interviewed --> Hired: Recruiter marks Hired
+    Interviewed --> Rejected: Recruiter marks Rejected
+    Shortlisted --> Rejected: Recruiter marks Rejected
+    Hired --> Hired: Re-submit interview (status preserved)
+    Hired --> [*]: Onboarding complete
+```
+
+Allowed statuses (server-enforced): `Screened`, `Shortlisted`, `Interviewed`, `Hired`, `Rejected`.
 
 ---
 
@@ -89,7 +223,7 @@ pip install -r requirements.txt
 python run.py
 ```
 
-Open **http://localhost:8000** and sign in with a [demo account](#demo-accounts).
+Open **http://localhost:8000** and sign in with a [demo account](#demo-accounts--logins).
 
 On first startup the app attempts to start Ollama and pull `llama3.2` in the background. This does not block the web server.
 
@@ -124,17 +258,45 @@ curl http://localhost:8000/api/ollama/status
 
 ---
 
-## Demo accounts
+## Demo accounts & logins
 
-| Role | Email | Password |
-|------|-------|----------|
-| Recruiter | `sarah.jenkins@fwc-solutions.com` | `recruiter123` |
-| Recruiter | `marcus.lee@fwc-solutions.com` | `recruiter123` |
-| Candidate | `alex.rivera@gmail.com` | `candidate123` |
-| Candidate | `emily.watson@gmail.com` | `candidate123` |
-| Admin | `admin.ops@fwc-solutions.com` | `admin123` |
+Use these credentials on **http://localhost:8000**. Select the matching **role** on the login form — a recruiter account cannot sign in with the Candidate role selected.
 
-> Demo passwords are shown on the login page for convenience. **Change or remove demo auth before any production deployment.**
+```mermaid
+flowchart TD
+    START([Open localhost:8000]) --> ROLE{Select role}
+    ROLE -->|Recruiter| R1["sarah.jenkins@fwc-solutions.com"]
+    ROLE -->|Recruiter| R2["marcus.lee@fwc-solutions.com"]
+    ROLE -->|Candidate| C1["alex.rivera@gmail.com"]
+    ROLE -->|Candidate| C2["emily.watson@gmail.com"]
+    ROLE -->|Admin| A1["admin.ops@fwc-solutions.com"]
+
+    R1 & R2 --> RPW["Password: recruiter123"]
+    C1 & C2 --> CPW["Password: candidate123"]
+    A1 --> APW["Password: admin123"]
+
+    RPW --> RDASH["/recruiter"]
+    CPW --> CDASH["/candidate"]
+    APW --> ADASH["/admin"]
+```
+
+### All demo users
+
+| Role | Name | Email | Password | Lands on |
+|------|------|-------|----------|----------|
+| Recruiter | Sarah Jenkins | `sarah.jenkins@fwc-solutions.com` | `recruiter123` | `/recruiter` |
+| Recruiter | Marcus Lee | `marcus.lee@fwc-solutions.com` | `recruiter123` | `/recruiter` |
+| Candidate | Alex Rivera | `alex.rivera@gmail.com` | `candidate123` | `/candidate` |
+| Candidate | Emily Watson | `emily.watson@gmail.com` | `candidate123` | `/candidate` |
+| Admin | System Admin | `admin.ops@fwc-solutions.com` | `admin123` | `/admin` |
+
+### Quick login tips
+
+- **Quick Fill** buttons on the login page auto-fill email, password, and role (passwords live in `demo-login.js`, not in HTML).
+- **Switch Account** (sidebar) lets a signed-in user change accounts — you must type the target password.
+- Seed candidate **Alex Rivera** is linked to the candidate login; recruiters see him in the leaderboard as `cand-alex-123`.
+
+> Demo passwords are documented for local development only. **Replace demo auth before any production deployment.**
 
 ---
 
