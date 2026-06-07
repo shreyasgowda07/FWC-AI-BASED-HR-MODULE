@@ -10,6 +10,13 @@ __pycache__/
 # App data
 data/store.json
 
+# Demo recordings (regenerate with scripts/record_demo.py)
+docs/demo/*.webm
+!docs/demo/fwc-talentflow-demo.webm
+docs/demo/*.mp4
+docs/demo/page@*
+docs/demo/*-silent.webm
+
 # Environment
 .env
 .env.local

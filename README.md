@@ -4,6 +4,8 @@ A local-first recruitment platform built with **Python (FastAPI)** and **Ollama*
 
 No cloud API keys are required — inference runs on your machine via [Ollama](https://ollama.com).
 
+**[Watch the narrated demo video](#demo-video)** (~60 s) — recruiter, candidate, and admin walkthrough.
+
 ---
 
 ## Table of contents
@@ -24,6 +26,7 @@ No cloud API keys are required — inference runs on your machine via [Ollama](h
 - [Project structure](#project-structure)
 - [API endpoints](#api-endpoints)
 - [Testing](#testing)
+- [Demo video](#demo-video)
 - [Troubleshooting](#troubleshooting)
 - [Production notes](#production-notes)
 
@@ -441,6 +444,40 @@ Start the server, then:
 ```
 
 Sample resume for manual upload: `data/samples/jennifer-miller.txt`
+
+---
+
+## Demo video
+
+Narrated walkthrough (~60 s, 1280×720) covering login, recruiter screening, analytics, candidate interview portal, and admin settings.
+
+<video controls width="100%" src="docs/demo/fwc-talentflow-demo.webm">
+  <a href="docs/demo/fwc-talentflow-demo.webm">Download demo video (WebM)</a>
+</video>
+
+> **GitHub:** If the player above does not load, [open the video file directly](docs/demo/fwc-talentflow-demo.webm) or use the [raw link](https://github.com/shreyasgowda07/FWC-AI-BASED-HR-MODULE/raw/main/docs/demo/fwc-talentflow-demo.webm).
+
+**Scenes:**
+
+1. Login page intro (voice-over welcome)  
+2. **Recruiter** — candidate detail panel and analytics  
+3. **Candidate** — interview portal (camera UI)  
+4. **Admin** — thresholds and Ollama status  
+5. Return to login  
+
+Narration uses Microsoft Edge TTS (`en-US-JennyNeural`) and is muxed onto the screen recording automatically.
+
+### Re-record the demo
+
+Ensure the app is running (`python run.py`), then:
+
+```powershell
+.venv\Scripts\pip install playwright edge-tts imageio-ffmpeg
+.venv\Scripts\playwright install chromium
+.venv\Scripts\python scripts\record_demo.py
+```
+
+Output: `docs/demo/fwc-talentflow-demo.webm`
 
 ---
 
