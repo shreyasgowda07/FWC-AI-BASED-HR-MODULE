@@ -1,0 +1,17 @@
+Jennifer Miller
+Email: jennifer.miller@outlook.com
+Phone: (555) 234-8890
+
+SUMMARY
+Senior React developer with 5+ years of experience building scalable single-page applications.
+
+SKILLS
+React.js, Redux, Node.js, TypeScript, REST APIs, Git, AWS, JavaScript, CSS3
+
+EXPERIENCE
+Senior Frontend Engineer — TechCorp (2021–Present)
+- Built React.js dashboards and Node.js APIs
+- Led TypeScript migration across 12 micro-frontends
+
+EDUCATION
+B.S. in Computer Science — State University
